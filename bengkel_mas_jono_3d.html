@@ -1,0 +1,1732 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BENGKEL MAS JONO 3D</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #141416;
+      color: #f4f4f5;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+    .glass-panel {
+      background: rgba(18, 18, 22, 0.80);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .hazard-line {
+      height: 4px;
+      background: repeating-linear-gradient(
+        -45deg,
+        #facc15,
+        #facc15 10px,
+        #18181b 10px,
+        #18181b 20px
+      );
+    }
+    .hex-bolt {
+      clip-path: polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0% 50%);
+    }
+    .bolt-spin {
+      animation: boltSpin 0.35s ease-out;
+    }
+    @keyframes boltSpin {
+      0% { transform: scale(1) rotate(0deg); }
+      50% { transform: scale(0.9) rotate(120deg); }
+      100% { transform: scale(1) rotate(240deg); }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- TOP HUD -->
+  <header class="fixed top-0 left-0 right-0 z-20 pointer-events-none">
+    <div class="hazard-line w-full"></div>
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 pt-2.5 flex flex-wrap items-center justify-between gap-2">
+      <!-- Brand -->
+      <div class="glass-panel pointer-events-auto rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-yellow-400 text-zinc-950 flex items-center justify-center text-lg font-black shadow">
+          🔧
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-black tracking-tight text-yellow-400 leading-none">
+            BENGKEL MAS JONO 3D
+          </h1>
+          <p class="text-[10px] sm:text-[11px] text-zinc-300 font-medium leading-tight mt-0.5">
+            PBR Edition • Mini-Game • Jujur atau Getok?
+          </p>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+        <div class="glass-panel rounded-xl px-3 py-1.5 flex items-center gap-2">
+          <span class="text-sm">💵</span>
+          <div>
+            <div class="text-[9px] text-zinc-400 font-bold tracking-wider">UANG</div>
+            <div id="hud-money" class="text-xs sm:text-sm font-black text-emerald-400 leading-tight">Rp 50.000</div>
+          </div>
+        </div>
+
+        <div class="glass-panel rounded-xl px-3 py-1.5 flex items-center gap-2 min-w-[120px]">
+          <span class="text-sm">⭐</span>
+          <div class="flex-1">
+            <div class="flex justify-between text-[9px] font-bold text-zinc-400 leading-none mb-1">
+              <span>REPUTASI</span>
+              <span id="hud-rep-text" class="text-yellow-300">80%</span>
+            </div>
+            <div class="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+              <div id="hud-rep-bar" class="h-full bg-yellow-400 transition-all duration-300" style="width: 80%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-panel rounded-xl px-3 py-1.5 flex items-center gap-2">
+          <span class="text-sm">🛵</span>
+          <div>
+            <div class="text-[9px] text-zinc-400 font-bold tracking-wider">SELESAI</div>
+            <div id="hud-served" class="text-xs sm:text-sm font-black text-cyan-300 leading-tight">0</div>
+          </div>
+        </div>
+
+        <button id="btn-mute" class="glass-panel hover:bg-zinc-800/90 rounded-xl px-3 py-2 text-xs font-bold text-white transition cursor-pointer" title="Suara">
+          🔊
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- CAMERA PRESETS (Bottom Left) -->
+  <div class="fixed bottom-4 left-4 z-20 flex flex-wrap items-center gap-1.5">
+    <button data-cam="overview" class="cam-btn glass-panel hover:bg-yellow-400 hover:text-zinc-950 rounded-xl px-3 py-2 text-[11px] font-bold transition cursor-pointer">
+      🎥 Overview
+    </button>
+    <button data-cam="bike" class="cam-btn glass-panel hover:bg-yellow-400 hover:text-zinc-950 rounded-xl px-3 py-2 text-[11px] font-bold transition cursor-pointer">
+      🛵 Dekat Motor
+    </button>
+    <button data-cam="mechanic" class="cam-btn glass-panel hover:bg-yellow-400 hover:text-zinc-950 rounded-xl px-3 py-2 text-[11px] font-bold transition cursor-pointer">
+      👷 Fokus Mekanik
+    </button>
+  </div>
+
+  <!-- RIGHT / ACTION PANEL -->
+  <aside class="fixed right-3 sm:right-5 bottom-16 sm:bottom-5 z-20 w-[calc(100vw-24px)] sm:w-[330px] flex flex-col gap-2.5">
+    <!-- Toast Banner -->
+    <div id="toast" class="glass-panel rounded-xl px-3 py-2 text-xs font-bold text-yellow-300 text-center border-yellow-400/40">
+      Putar kamera pakai mouse/sentuh • Cek semua titik servis!
+    </div>
+
+    <!-- Main Workshop Card -->
+    <div class="glass-panel rounded-2xl p-3.5 flex flex-col gap-3">
+      <!-- Customer Info -->
+      <div class="flex items-start gap-2.5 border-b border-white/10 pb-2.5">
+        <div id="cust-avatar" class="w-9 h-9 rounded-full bg-zinc-800 border-2 border-yellow-400 flex items-center justify-center text-lg shrink-0">
+          🧑
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="cust-name" class="text-sm font-black text-white truncate">Menunggu...</h2>
+            <span id="phase-badge" class="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-yellow-400/20 text-yellow-300 border border-yellow-400/40">
+              SIAP
+            </span>
+          </div>
+          <p id="cust-bike" class="text-[11px] text-cyan-300 font-semibold leading-tight">Motor di paddock</p>
+        </div>
+      </div>
+
+      <p id="cust-dialog" class="text-xs text-zinc-200 italic bg-black/35 rounded-xl px-3 py-2 border-l-2 border-yellow-400">
+        "Klik titik servis untuk diagnosa dan mainkan mini-game perbaikan."
+      </p>
+
+      <!-- Service Buttons (3 points) -->
+      <div id="service-buttons" class="flex flex-col gap-1.5">
+        <button data-part="mesin" class="part-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 border border-zinc-600 text-xs font-bold transition cursor-pointer">
+          <span>🛢️ Mesin / Oli</span>
+          <span class="status-tag text-[10px] px-2 py-0.5 rounded-full bg-yellow-400/20 text-yellow-300">Cek & Servis</span>
+        </button>
+        <button data-part="busi" class="part-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 border border-zinc-600 text-xs font-bold transition cursor-pointer">
+          <span>⚡ Kelistrikan / Busi</span>
+          <span class="status-tag text-[10px] px-2 py-0.5 rounded-full bg-yellow-400/20 text-yellow-300">Cek & Servis</span>
+        </button>
+        <button data-part="rem" class="part-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 border border-zinc-600 text-xs font-bold transition cursor-pointer">
+          <span>🛞 Roda / Rem</span>
+          <span class="status-tag text-[10px] px-2 py-0.5 rounded-full bg-yellow-400/20 text-yellow-300">Cek & Servis</span>
+        </button>
+      </div>
+
+      <!-- Cashier Buttons -->
+      <div id="cashier-buttons" class="hidden flex-col gap-2">
+        <div id="quality-summary" class="text-[11px] text-center bg-black/40 border border-white/10 rounded-xl px-2.5 py-1.5 text-zinc-200"></div>
+        <button id="btn-honest" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-xs transition cursor-pointer shadow">
+          <span>🤝 TAGIH JUJUR (+Rep)</span>
+          <span id="price-honest">Rp 65.000</span>
+        </button>
+        <button id="btn-getok" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-xs transition cursor-pointer shadow">
+          <span>😈 GETOK HARGA (Risiko!)</span>
+          <span id="price-getok">Rp 115.000</span>
+        </button>
+      </div>
+
+      <!-- Next Customer Button -->
+      <button id="btn-next-customer" class="hidden w-full py-2.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-zinc-950 font-black text-xs transition cursor-pointer shadow">
+        📢 PANGGIL PELANGGAN
+      </button>
+    </div>
+  </aside>
+
+  <!-- MINI-GAME MODAL OVERLAY -->
+  <div id="minigame-modal" class="hidden fixed inset-0 z-40 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel border-2 border-yellow-400/60 rounded-2xl max-w-md w-full p-5 flex flex-col gap-4 relative">
+      <!-- Header + Emergency Close/Cancel -->
+      <div class="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
+        <div>
+          <h3 id="mg-title" class="text-base sm:text-lg font-black text-yellow-400 leading-tight">Mini-Game Servis</h3>
+          <p id="mg-subtitle" class="text-xs text-zinc-300 mt-0.5">Selesaikan tugas dengan presisi!</p>
+        </div>
+        <button id="btn-mg-cancel" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-red-600 text-zinc-200 hover:text-white text-xs font-bold transition cursor-pointer shrink-0">
+          ✕ Batal
+        </button>
+      </div>
+
+      <!-- MINI-GAME 1: TUANG OLI PAS -->
+      <div id="mg-oil-panel" class="hidden flex-col items-center gap-4">
+        <div class="flex items-end justify-center gap-6 w-full py-2">
+          <!-- Measuring Cup -->
+          <div class="relative w-24 h-48 rounded-b-2xl rounded-t-md border-4 border-zinc-400 bg-zinc-950/90 overflow-hidden shadow-inner">
+            <div id="oil-target-zone" class="absolute left-0 right-0 bg-emerald-500/35 border-y-2 border-emerald-400" style="bottom: 60%; height: 18%;">
+              <span class="absolute right-1 top-1/2 -translate-y-1/2 text-[9px] font-black text-emerald-300">PAS</span>
+            </div>
+            <div id="oil-fill-bar" class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-amber-700 via-amber-500 to-yellow-300 transition-none" style="height: 0%;"></div>
+          </div>
+          <!-- Readout -->
+          <div class="flex flex-col gap-2 text-left">
+            <div class="text-xs text-zinc-400 font-bold">LEVEL OLI</div>
+            <div id="oil-level-text" class="text-3xl font-black text-amber-400">0%</div>
+            <div id="oil-hint" class="text-[11px] text-zinc-300 max-w-[140px]">
+              Tahan tombol atau <b>Spacebar</b>, lepas tepat di zona hijau!
+            </div>
+          </div>
+        </div>
+        <button id="btn-oil-pour" class="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-zinc-950 font-black text-sm shadow-lg transition cursor-pointer">
+          🛢️ TAHAN UNTUK TUANG OLI (SPACE)
+        </button>
+      </div>
+
+      <!-- MINI-GAME 2: TIMING PERCIKAN BUSI -->
+      <div id="mg-spark-panel" class="hidden flex-col items-center gap-4">
+        <div class="flex items-center gap-2 text-xs font-bold">
+          <span class="text-zinc-300">Berhasil:</span>
+          <span id="spark-hits-text" class="px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/50">0 / 3</span>
+        </div>
+
+        <div class="relative w-full h-12 rounded-xl bg-zinc-950 border-2 border-zinc-600 overflow-hidden shadow-inner">
+          <div id="spark-zone" class="absolute top-0 bottom-0 bg-cyan-400/35 border-x-2 border-cyan-300" style="left: 40%; width: 22%;"></div>
+          <div id="spark-needle" class="absolute top-0 bottom-0 w-2 bg-yellow-300 shadow-[0_0_12px_#fde047] rounded-full" style="left: 0%;"></div>
+        </div>
+
+        <div id="spark-feedback" class="text-xs font-bold text-zinc-300">
+          Tekan <b>Spacebar</b> atau klik tombol saat jarum di zona biru!
+        </div>
+
+        <button id="btn-spark-hit" class="w-full py-3.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 active:scale-[0.98] text-zinc-950 font-black text-sm shadow-lg transition cursor-pointer">
+          ⚡ PERCIKKAN BUSI (SPACE)
+        </button>
+      </div>
+
+      <!-- MINI-GAME 3: KENCANGKAN BAUT RODA -->
+      <div id="mg-bolt-panel" class="hidden flex-col items-center gap-4">
+        <div class="text-xs text-zinc-300 font-semibold text-center">
+          Klik/tap <b>4 baut hex</b> secara berurutan (1 → 4) untuk mengencangkan roda!
+        </div>
+        <div class="relative w-52 h-52 rounded-full bg-zinc-900 border-4 border-zinc-600 flex items-center justify-center shadow-inner">
+          <div class="w-16 h-16 rounded-full bg-zinc-800 border-2 border-zinc-500 flex items-center justify-center text-2xl">
+            🛞
+          </div>
+          <button data-bolt="1" class="wheel-bolt hex-bolt absolute top-3 left-1/2 -translate-x-1/2 w-12 h-12 bg-yellow-400 hover:bg-yellow-300 text-zinc-950 font-black text-base flex items-center justify-center shadow-lg transition cursor-pointer">
+            1
+          </button>
+          <button data-bolt="2" class="wheel-bolt hex-bolt absolute right-3 top-1/2 -translate-y-1/2 w-12 h-12 bg-zinc-600 text-zinc-200 font-black text-base flex items-center justify-center shadow-lg transition cursor-pointer">
+            2
+          </button>
+          <button data-bolt="3" class="wheel-bolt hex-bolt absolute bottom-3 left-1/2 -translate-x-1/2 w-12 h-12 bg-zinc-600 text-zinc-200 font-black text-base flex items-center justify-center shadow-lg transition cursor-pointer">
+            3
+          </button>
+          <button data-bolt="4" class="wheel-bolt hex-bolt absolute left-3 top-1/2 -translate-y-1/2 w-12 h-12 bg-zinc-600 text-zinc-200 font-black text-base flex items-center justify-center shadow-lg transition cursor-pointer">
+            4
+          </button>
+        </div>
+        <div id="bolt-feedback" class="text-xs font-bold text-yellow-300">
+          Target berikutnya: Baut #1
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER MODAL -->
+  <div id="gameover-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel border-2 border-red-500 rounded-2xl max-w-sm w-full p-6 text-center">
+      <div class="text-5xl mb-2">🚫🔧</div>
+      <h2 class="text-xl font-black text-red-400">BENGKEL TUTUP!</h2>
+      <p class="text-xs text-zinc-300 mt-2">
+        Reputasi jatuh ke 0% gara-gara kebanyakan getok harga. Netizen +62 sudah viralkan notamu!
+      </p>
+      <div class="bg-black/40 rounded-xl p-3 my-4 text-xs space-y-1">
+        <div>Motor Selesai: <strong id="go-served" class="text-yellow-400">0</strong></div>
+        <div>Total Uang: <strong id="go-money" class="text-emerald-400">Rp 0</strong></div>
+      </div>
+      <button id="btn-restart" class="w-full py-2.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-zinc-950 font-black text-sm cursor-pointer">
+        🔄 BUKA BENGKEL BARU
+      </button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    // ==================== WEB AUDIO API (SFX) ====================
+    let audioCtx = null;
+    let isMuted = false;
+
+    function initAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playSFX(type) {
+      if (isMuted) return;
+      initAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === 'wrench' || type === 'ratchet') {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(240 + Math.random() * 140, now);
+        osc.frequency.exponentialRampToValueAtTime(90, now + 0.06);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.005, now + 0.07);
+        osc.start(now); osc.stop(now + 0.07);
+      } else if (type === 'oil') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(170 + oilLevel * 2.5, now);
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.005, now + 0.05);
+        osc.start(now); osc.stop(now + 0.05);
+      } else if (type === 'spark') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(920, now);
+        osc.frequency.exponentialRampToValueAtTime(260, now + 0.09);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.005, now + 0.1);
+        osc.start(now); osc.stop(now + 0.1);
+      } else if (type === 'engine') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(90, now);
+        osc.frequency.linearRampToValueAtTime(160, now + 0.18);
+        osc.frequency.linearRampToValueAtTime(80, now + 0.35);
+        gain.gain.setValueAtTime(0.07, now);
+        gain.gain.exponentialRampToValueAtTime(0.005, now + 0.38);
+        osc.start(now); osc.stop(now + 0.38);
+      } else if (type === 'cash') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.setValueAtTime(1318, now + 0.08);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.005, now + 0.28);
+        osc.start(now); osc.stop(now + 0.28);
+      } else if (type === 'ok') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523, now);
+        osc.frequency.setValueAtTime(659, now + 0.08);
+        osc.frequency.setValueAtTime(784, now + 0.16);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.005, now + 0.28);
+        osc.start(now); osc.stop(now + 0.28);
+      } else if (type === 'angry') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(210, now);
+        osc.frequency.linearRampToValueAtTime(110, now + 0.25);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.005, now + 0.28);
+        osc.start(now); osc.stop(now + 0.28);
+      }
+    }
+
+    // ==================== GAME DATA ====================
+    const CUSTOMERS = [
+      { name: "Bang Ucup", avatar: "🧔", bike: "Naked Sport Merah Metalik", color: 0xdc2626, shirt: 0x10b981, hair: 0x1c1917, helmet: false, skin: 0xe6b88a, dialog: "Motor brebet pas nanjak, kayak dompet akhir bulan!" },
+      { name: "Mbak Susi", avatar: "👩", bike: "Street Fighter Pink Pearl", color: 0xec4899, shirt: 0x8b5cf6, hair: 0x451a03, helmet: true, helmetColor: 0xf472b6, skin: 0xf3cfb6, dialog: "Rem depannya bunyi cit-cit, malu banget pas lampu merah." },
+      { name: "Pak RT", avatar: "👴", bike: "Cruiser Biru Cobalt", color: 0x2563eb, shirt: 0xf59e0b, hair: 0x9ca3af, helmet: false, skin: 0xd9a77e, dialog: "Olinya udah item kayak kopi tubruk nih Mas, tolong dicek." },
+      { name: "Dika Ngabers", avatar: "😎", bike: "Hyper Green Stabilo", color: 0x16a34a, shirt: 0x06b6d4, hair: 0x09090b, helmet: true, helmetColor: 0x18181b, skin: 0xe0ac69, dialog: "Mati mendadak pas lewat depan gebetan, darurat banget!" },
+      { name: "Teh Rina", avatar: "🧕", bike: "Cafe Yellow Gold", color: 0xeab308, shirt: 0xf43f5e, hair: 0x27272a, helmet: true, helmetColor: 0xffffff, skin: 0xf1c27d, dialog: "Tarikannya berat banget Mas, kayak beban hidup." }
+    ];
+
+    const PARTS = {
+      mesin: { label: "Mesin / Oli", price: 65000, spotLocal: new THREE.Vector3(-0.02, 0.72, 0.48), mechPos: new THREE.Vector3(0.05, 0, 1.38) },
+      busi: { label: "Kelistrikan / Busi", price: 50000, spotLocal: new THREE.Vector3(0.38, 1.02, 0.36), mechPos: new THREE.Vector3(0.55, 0, 1.32) },
+      rem: { label: "Roda / Rem", price: 55000, spotLocal: new THREE.Vector3(1.12, 0.48, 0.34), mechPos: new THREE.Vector3(1.28, 0, 1.28) }
+    };
+
+    // ==================== STATE ====================
+    let money = 50000;
+    let rep = 80;
+    let served = 0;
+
+    let currentCustomer = null;
+    let brokenPart = null;
+    let fixedParts = { mesin: false, busi: false, rem: false };
+    let checkedParts = { mesin: false, busi: false, rem: false };
+    let serviceQuality = null;
+    let phase = 'idle'; // idle | diagnose | walking | minigame | cashier | leaving
+
+    let isBusy = false;
+    let activeMiniGame = null;
+    let activePart = null;
+    const jonoState = { state: 'idle' };
+
+    // Mini-game vars
+    let oilLevel = 0;
+    let oilPouring = false;
+    let oilInterval = null;
+    let oilMistakes = 0;
+    const OIL_ZONE_BOTTOM = 60;
+    const OIL_ZONE_HEIGHT = 18;
+
+    let sparkPos = 0;
+    let sparkDir = 1;
+    let sparkHits = 0;
+    let sparkMistakes = 0;
+    let sparkRafId = null;
+    let sparkZoneLeft = 40;
+    let sparkZoneWidth = 22;
+
+    let boltStep = 1;
+    let boltMistakes = 0;
+
+    let activeKeydownHandler = null;
+    let activeKeyupHandler = null;
+    let activePointerUpHandler = null;
+
+    const formatRp = (n) => "Rp " + Math.max(0, Math.round(n)).toLocaleString("id-ID");
+
+    // ==================== THREE.JS PBR SCENE SETUP ====================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x16181f);
+    scene.fog = new THREE.Fog(0x16181f, 14, 34);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(5.4, 3.6, 6.4);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    container.appendChild(renderer.domElement);
+
+    // PBR Environment Map for realistic reflections on chrome, metallic tank & floor
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.72;
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.target.set(0, 0.95, 0);
+    controls.minDistance = 2.4;
+    controls.maxDistance = 14;
+    controls.maxPolarAngle = Math.PI / 2 - 0.04;
+
+    let camLerpTarget = null;
+    const CAM_PRESETS = {
+      overview: { pos: new THREE.Vector3(5.4, 3.6, 6.4), target: new THREE.Vector3(0, 0.95, 0) },
+      bike: { pos: new THREE.Vector3(1.9, 1.55, 2.9), target: new THREE.Vector3(0.08, 0.88, 0) },
+      mechanic: { pos: new THREE.Vector3(-2.6, 1.85, 3.1), target: new THREE.Vector3(-1.3, 1.05, 1.0) }
+    };
+
+    document.querySelectorAll('.cam-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.cam;
+        if (CAM_PRESETS[key]) {
+          camLerpTarget = {
+            pos: CAM_PRESETS[key].pos.clone(),
+            target: CAM_PRESETS[key].target.clone()
+          };
+        }
+      });
+    });
+    controls.addEventListener('start', () => { camLerpTarget = null; });
+
+    // ==================== LAYERED LIGHTING (Key / Fill / Rim) ====================
+    scene.add(new THREE.HemisphereLight(0xdce8ff, 0x383028, 0.65));
+
+    // Key Light (Warm sunlight / workshop entrance)
+    const keyLight = new THREE.DirectionalLight(0xfff1dc, 1.8);
+    keyLight.position.set(5.5, 9.5, 5.5);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 24;
+    keyLight.shadow.camera.left = -7.5;
+    keyLight.shadow.camera.right = 7.5;
+    keyLight.shadow.camera.top = 7.5;
+    keyLight.shadow.camera.bottom = -7.5;
+    keyLight.shadow.bias = -0.0004;
+    keyLight.shadow.normalBias = 0.025;
+    scene.add(keyLight);
+
+    // Overhead Practical Lamp (Warm Spot/Point above bike)
+    const workLight = new THREE.PointLight(0xffd27d, 16, 14, 1.4);
+    workLight.position.set(0, 3.9, 0.25);
+    workLight.castShadow = true;
+    workLight.shadow.mapSize.set(1024, 1024);
+    workLight.shadow.bias = -0.0008;
+    scene.add(workLight);
+
+    // Fill Light (Cool blue from open garage side)
+    const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.65);
+    fillLight.position.set(-6, 4.5, 5);
+    scene.add(fillLight);
+
+    // Rim Light (Separates silhouettes)
+    const rimLight = new THREE.PointLight(0x60a5fa, 9, 14, 1.6);
+    rimLight.position.set(-2.5, 3.2, -3.5);
+    scene.add(rimLight);
+
+    // ==================== BUILD GARAGE ====================
+    function buildGarage() {
+      const garage = new THREE.Group();
+
+      // Slightly reflective epoxy concrete floor
+      const floor = new THREE.Mesh(
+        new THREE.BoxGeometry(16, 0.2, 14),
+        new THREE.MeshStandardMaterial({
+          color: 0x2a2d34,
+          roughness: 0.34,
+          metalness: 0.18,
+          envMapIntensity: 0.85
+        })
+      );
+      floor.position.y = -0.1;
+      floor.receiveShadow = true;
+      garage.add(floor);
+
+      const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55, metalness: 0.1 });
+      [
+        { x: 0, z: 2.1, w: 4.8, d: 0.14 },
+        { x: 0, z: -2.1, w: 4.8, d: 0.14 },
+        { x: -2.4, z: 0, w: 0.14, d: 4.34 },
+        { x: 2.4, z: 0, w: 0.14, d: 4.34 }
+      ].forEach(s => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(s.w, 0.02, s.d), yellowMat);
+        m.position.set(s.x, 0.01, s.z);
+        m.receiveShadow = true;
+        garage.add(m);
+      });
+
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0x3b3e47, roughness: 0.9 });
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(16, 5.2, 0.3), wallMat);
+      backWall.position.set(0, 2.6, -4.5);
+      backWall.receiveShadow = true;
+      garage.add(backWall);
+
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.3, 5.2, 14), wallMat);
+      leftWall.position.set(-7.8, 2.6, 2.3);
+      leftWall.receiveShadow = true;
+      garage.add(leftWall);
+
+      const lowerWall = new THREE.Mesh(
+        new THREE.BoxGeometry(15.8, 1.25, 0.34),
+        new THREE.MeshStandardMaterial({ color: 0x24272f, roughness: 0.78 })
+      );
+      lowerWall.position.set(0, 0.625, -4.48);
+      lowerWall.receiveShadow = true;
+      garage.add(lowerWall);
+
+      const accentLine = new THREE.Mesh(new THREE.BoxGeometry(15.8, 0.12, 0.36), yellowMat);
+      accentLine.position.set(0, 1.25, -4.48);
+      garage.add(accentLine);
+
+      // Overhead Lamp
+      const lampCord = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.2), new THREE.MeshStandardMaterial({ color: 0x18181b }));
+      lampCord.position.set(0, 4.7, 0.25);
+      garage.add(lampCord);
+
+      const lampShade = new THREE.Mesh(
+        new THREE.ConeGeometry(0.75, 0.4, 20, 1, true),
+        new THREE.MeshStandardMaterial({ color: 0x27272a, side: THREE.DoubleSide, metalness: 0.65, roughness: 0.35 })
+      );
+      lampShade.position.set(0, 4.15, 0.25);
+      garage.add(lampShade);
+
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfff3b0 }));
+      bulb.position.set(0, 3.98, 0.25);
+      garage.add(bulb);
+
+      // Sparepart Rack
+      const rackMat = new THREE.MeshStandardMaterial({ color: 0x52525b, metalness: 0.7, roughness: 0.35 });
+      for (let i = 0; i < 4; i++) {
+        const shelf = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.08, 0.7), rackMat);
+        shelf.position.set(-3.4, 0.6 + i * 0.85, -3.95);
+        shelf.castShadow = true;
+        shelf.receiveShadow = true;
+        garage.add(shelf);
+      }
+      const bottleColors = [0xef4444, 0xfacc15, 0x3b82f6, 0x22c55e, 0xf97316];
+      for (let r = 0; r < 3; r++) {
+        for (let b = 0; b < 5; b++) {
+          const bottle = new THREE.Mesh(
+            new THREE.BoxGeometry(0.24, 0.36, 0.16),
+            new THREE.MeshStandardMaterial({ color: bottleColors[(r + b) % bottleColors.length], roughness: 0.25, metalness: 0.15 })
+          );
+          bottle.position.set(-4.5 + b * 0.52, 0.82 + r * 0.85, -3.95);
+          bottle.castShadow = true;
+          garage.add(bottle);
+        }
+      }
+
+      // Hanging Tires
+      const tireMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.85 });
+      for (let t = 0; t < 3; t++) {
+        const tire = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.14, 16, 28), tireMat);
+        tire.position.set(2.8 + t * 1.1, 2.75, -4.18);
+        tire.castShadow = true;
+        garage.add(tire);
+      }
+
+      // Red Toolbox Cabinet
+      const toolbox = new THREE.Mesh(
+        new THREE.BoxGeometry(1.5, 1.15, 0.75),
+        new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.25, metalness: 0.55 })
+      );
+      toolbox.position.set(3.5, 0.575, -3.7);
+      toolbox.castShadow = true;
+      toolbox.receiveShadow = true;
+      garage.add(toolbox);
+
+      const handleMat = new THREE.MeshStandardMaterial({ color: 0xe4e4e7, metalness: 0.92, roughness: 0.15 });
+      for (let d = 0; d < 3; d++) {
+        const handle = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.06), handleMat);
+        handle.position.set(3.5, 0.3 + d * 0.3, -3.3);
+        garage.add(handle);
+      }
+
+      // Red Air Compressor
+      const compTank = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.32, 0.32, 1.1, 20),
+        new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.25, metalness: 0.65 })
+      );
+      compTank.rotation.z = Math.PI / 2;
+      compTank.position.set(5.2, 0.42, -3.5);
+      compTank.castShadow = true;
+      garage.add(compTank);
+
+      const compMotor = new THREE.Mesh(
+        new THREE.BoxGeometry(0.35, 0.3, 0.28),
+        new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.4, metalness: 0.7 })
+      );
+      compMotor.position.set(5.2, 0.85, -3.5);
+      compMotor.castShadow = true;
+      garage.add(compMotor);
+
+      // Paddock Lift Platform
+      const paddock = new THREE.Mesh(
+        new THREE.BoxGeometry(3.45, 0.2, 1.5),
+        new THREE.MeshStandardMaterial({ color: 0x3f3f46, metalness: 0.68, roughness: 0.38 })
+      );
+      paddock.position.set(0, 0.1, 0);
+      paddock.castShadow = true;
+      paddock.receiveShadow = true;
+      garage.add(paddock);
+
+      const paddockTrim = new THREE.Mesh(new THREE.BoxGeometry(3.52, 0.06, 1.56), yellowMat);
+      paddockTrim.position.set(0, 0.18, 0);
+      garage.add(paddockTrim);
+
+      // Workshop Signboard
+      const signCanvas = document.createElement('canvas');
+      signCanvas.width = 512;
+      signCanvas.height = 128;
+      const ctx = signCanvas.getContext('2d');
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(0, 0, 512, 128);
+      ctx.strokeStyle = '#18181b';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, 502, 118);
+      ctx.fillStyle = '#18181b';
+      ctx.font = '900 42px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('BENGKEL MAS JONO', 256, 62);
+      ctx.font = '700 22px Inter, sans-serif';
+      ctx.fillText('SERVIS • GANTI OLI • TUNE UP', 256, 100);
+
+      const signBoard = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.6, 0.9),
+        new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(signCanvas), roughness: 0.45 })
+      );
+      signBoard.position.set(0, 3.25, -4.32);
+      garage.add(signBoard);
+
+      scene.add(garage);
+    }
+
+    // ==================== REALISTIC MODULAR 3D MOTORCYCLE ====================
+    const bikeGroup = new THREE.Group();
+    bikeGroup.position.set(0, 0.2, 0);
+    const bikeTankMat = new THREE.MeshPhysicalMaterial({
+      color: 0xdc2626,
+      metalness: 0.55,
+      roughness: 0.2,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08
+    });
+    const serviceOrbs = {};
+
+    function buildMotorcycle() {
+      const tireMat = new THREE.MeshStandardMaterial({ color: 0x161618, roughness: 0.88, metalness: 0.05 });
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0x27272a, metalness: 0.85, roughness: 0.25 });
+      const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f5, metalness: 0.98, roughness: 0.08 });
+      const goldForkMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.88, roughness: 0.22 });
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0x202227, metalness: 0.6, roughness: 0.42 });
+      const discMat = new THREE.MeshStandardMaterial({ color: 0xa1a1aa, metalness: 0.9, roughness: 0.28 });
+      const leatherMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1d, roughness: 0.72, metalness: 0.08 });
+      const engineMat = new THREE.MeshStandardMaterial({ color: 0x3f434a, metalness: 0.75, roughness: 0.35 });
+
+      // Wheels with rounded tire profile, Y-spokes & brake discs
+      [-1.08, 1.08].forEach((wx, idx) => {
+        const wheel = new THREE.Group();
+        wheel.position.set(wx, 0.44, 0);
+
+        const tire = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.105, 20, 36), tireMat);
+        tire.castShadow = true;
+        tire.receiveShadow = true;
+        wheel.add(tire);
+
+        const rimOuter = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.025, 12, 32), rimMat);
+        wheel.add(rimOuter);
+
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.14, 16), rimMat);
+        hub.rotation.x = Math.PI / 2;
+        wheel.add(hub);
+
+        // 5-Spoke Wheel
+        for (let s = 0; s < 5; s++) {
+          const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.48, 0.04), rimMat);
+          spoke.rotation.z = (s * Math.PI * 2) / 5;
+          wheel.add(spoke);
+        }
+
+        // Brake Disc (Front & Rear)
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.015, 24), discMat);
+        disc.rotation.x = Math.PI / 2;
+        disc.position.z = idx === 1 ? 0.085 : -0.085;
+        wheel.add(disc);
+
+        // Red Brake Caliper
+        const caliper = new THREE.Mesh(
+          new THREE.BoxGeometry(0.08, 0.1, 0.05),
+          new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.5, roughness: 0.3 })
+        );
+        caliper.position.set(-0.14, 0.08, idx === 1 ? 0.085 : -0.085);
+        wheel.add(caliper);
+
+        bikeGroup.add(wheel);
+      });
+
+      // Swingarm
+      [-0.14, 0.14].forEach(sz => {
+        const swing = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.07, 0.045), frameMat);
+        swing.position.set(-0.62, 0.46, sz);
+        swing.castShadow = true;
+        bikeGroup.add(swing);
+      });
+
+      // Sculpted Engine Block & Cylinder Head
+      const crankcase = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.42, 16), engineMat);
+      crankcase.rotation.x = Math.PI / 2;
+      crankcase.position.set(-0.08, 0.54, 0);
+      crankcase.castShadow = true;
+      bikeGroup.add(crankcase);
+
+      const cylinder = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.28), engineMat);
+      cylinder.position.set(0.04, 0.72, 0);
+      cylinder.rotation.z = -0.22;
+      cylinder.castShadow = true;
+      bikeGroup.add(cylinder);
+
+      const clutchCover = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.04, 16), chromeMat);
+      clutchCover.rotation.x = Math.PI / 2;
+      clutchCover.position.set(-0.12, 0.52, 0.22);
+      bikeGroup.add(clutchCover);
+
+      // Trellis Chassis Frame
+      [-0.16, 0.16].forEach(fz => {
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 0.05), frameMat);
+        beam.position.set(0.08, 0.86, fz);
+        beam.rotation.z = 0.14;
+        beam.castShadow = true;
+        bikeGroup.add(beam);
+      });
+
+      // Sculpted Metallic Fuel Tank (Sphere + Tapered Fairing)
+      const tankGroup = new THREE.Group();
+      tankGroup.position.set(0.22, 1.06, 0);
+      const tankCore = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 18), bikeTankMat);
+      tankCore.scale.set(1.55, 0.82, 0.88);
+      tankCore.castShadow = true;
+      tankGroup.add(tankCore);
+
+      [-0.22, 0.22].forEach(sz => {
+        const shroud = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.26, 0.08), bikeTankMat);
+        shroud.position.set(0.22, -0.06, sz);
+        shroud.rotation.z = -0.35;
+        shroud.rotation.y = sz > 0 ? 0.18 : -0.18;
+        shroud.castShadow = true;
+        tankGroup.add(shroud);
+      });
+      bikeGroup.add(tankGroup);
+
+      // Rear Tail Cowl
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.2, 0.34), bikeTankMat);
+      tail.position.set(-0.76, 1.0, 0);
+      tail.rotation.z = 0.22;
+      tail.castShadow = true;
+      bikeGroup.add(tail);
+
+      // Glowing Red Tail Light
+      const tailLight = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 0.08, 0.22),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.5 })
+      );
+      tailLight.position.set(-1.18, 1.08, 0);
+      tailLight.rotation.z = 0.2;
+      bikeGroup.add(tailLight);
+
+      // Leather Seat (Two-piece stepped seat)
+      const riderSeat = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.1, 0.34), leatherMat);
+      riderSeat.position.set(-0.32, 1.02, 0);
+      riderSeat.rotation.z = 0.06;
+      riderSeat.castShadow = true;
+      bikeGroup.add(riderSeat);
+
+      const pillionSeat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.28), leatherMat);
+      pillionSeat.position.set(-0.76, 1.12, 0);
+      pillionSeat.rotation.z = 0.2;
+      pillionSeat.castShadow = true;
+      bikeGroup.add(pillionSeat);
+
+      // Upside-Down Gold Front Suspension Forks
+      [-0.145, 0.145].forEach(fz => {
+        const upperFork = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.038, 0.56, 14), goldForkMat);
+        upperFork.position.set(0.83, 1.02, fz);
+        upperFork.rotation.z = 0.36;
+        upperFork.castShadow = true;
+        bikeGroup.add(upperFork);
+
+        const lowerFork = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.48, 12), chromeMat);
+        lowerFork.position.set(1.01, 0.62, fz);
+        lowerFork.rotation.z = 0.36;
+        lowerFork.castShadow = true;
+        bikeGroup.add(lowerFork);
+      });
+
+      // Handlebar, Grips & Side Mirrors
+      const handlebar = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.88, 12), frameMat);
+      handlebar.position.set(0.68, 1.32, 0);
+      handlebar.rotation.x = Math.PI / 2;
+      bikeGroup.add(handlebar);
+
+      [-0.42, 0.42].forEach(mz => {
+        const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.16, 10), leatherMat);
+        grip.rotation.x = Math.PI / 2;
+        grip.position.set(0.68, 1.32, mz);
+        bikeGroup.add(grip);
+
+        const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.2, 8), frameMat);
+        stalk.position.set(0.7, 1.41, mz * 0.78);
+        stalk.rotation.x = mz > 0 ? 0.35 : -0.35;
+        bikeGroup.add(stalk);
+
+        const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.09, 0.14), chromeMat);
+        mirror.position.set(0.7, 1.5, mz * 0.9);
+        bikeGroup.add(mirror);
+      });
+
+      // LED Projector Headlight
+      const headHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.16, 16), frameMat);
+      headHousing.rotation.z = Math.PI / 2;
+      headHousing.position.set(0.86, 1.2, 0);
+      bikeGroup.add(headHousing);
+
+      const ledLens = new THREE.Mesh(
+        new THREE.CircleGeometry(0.12, 20),
+        new THREE.MeshBasicMaterial({ color: 0xe0f2fe })
+      );
+      ledLens.rotation.y = Math.PI / 2;
+      ledLens.position.set(0.945, 1.2, 0);
+      bikeGroup.add(ledLens);
+
+      // Glossy Chrome Exhaust + Heat Shield
+      const header = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.6, 12), chromeMat);
+      header.position.set(0.24, 0.44, 0.22);
+      header.rotation.z = 0.7;
+      bikeGroup.add(header);
+
+      const muffler = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.055, 1.15, 16), chromeMat);
+      muffler.rotation.z = Math.PI / 2 - 0.18;
+      muffler.position.set(-0.56, 0.52, 0.28);
+      muffler.castShadow = true;
+      bikeGroup.add(muffler);
+
+      const heatShield = new THREE.Mesh(
+        new THREE.BoxGeometry(0.55, 0.08, 0.04),
+        new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.4, metalness: 0.5 })
+      );
+      heatShield.rotation.z = -0.18;
+      heatShield.position.set(-0.5, 0.56, 0.34);
+      bikeGroup.add(heatShield);
+
+      // Service Indicator Orbs
+      Object.keys(PARTS).forEach(key => {
+        const orbMat = new THREE.MeshStandardMaterial({
+          color: 0xfacc15,
+          emissive: 0xfacc15,
+          emissiveIntensity: 0.9,
+          roughness: 0.15
+        });
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 16), orbMat);
+        orb.position.copy(PARTS[key].spotLocal);
+        bikeGroup.add(orb);
+        serviceOrbs[key] = orb;
+      });
+
+      scene.add(bikeGroup);
+    }
+
+    // ==================== EXPRESSIVE 3D CARTOON CHARACTER BUILDER ====================
+    function createCartoonCharacter({
+      shirtColor = 0x2563eb,
+      pantsColor = 0x1e293b,
+      skinColor = 0xf1c27d,
+      hairColor = 0x1c1917,
+      hasCap = false,
+      hasMustache = false,
+      hasToolBelt = false,
+      hasWrench = false,
+      hasHelmet = false,
+      helmetColor = 0x18181b
+    } = {}) {
+      const root = new THREE.Group();
+      const bodyPivot = new THREE.Group();
+      root.add(bodyPivot);
+
+      const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.58 });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.65 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.78 });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.65 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.75 });
+
+      // Legs + Work Boots
+      function makeLeg(x) {
+        const leg = new THREE.Group();
+        leg.position.set(x, 0.72, 0);
+        const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.44, 8, 12), pantsMat);
+        thigh.position.y = -0.3;
+        thigh.castShadow = true;
+        leg.add(thigh);
+
+        const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.28), shoeMat);
+        shoe.position.set(0, -0.66, 0.05);
+        shoe.castShadow = true;
+        leg.add(shoe);
+        return leg;
+      }
+      const leftLeg = makeLeg(-0.13);
+      const rightLeg = makeLeg(0.13);
+      root.add(leftLeg, rightLeg);
+
+      // Torso (Rounded Cartoon Wearpack)
+      const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.34, 10, 16), shirtMat);
+      torso.scale.set(1.05, 1, 0.76);
+      torso.position.y = 1.02;
+      torso.castShadow = true;
+      bodyPivot.add(torso);
+
+      // Shirt Collar
+      const collar = new THREE.Mesh(
+        new THREE.TorusGeometry(0.13, 0.035, 8, 16),
+        new THREE.MeshStandardMaterial({ color: 0xf4f4f5, roughness: 0.6 })
+      );
+      collar.rotation.x = Math.PI / 2;
+      collar.position.set(0, 1.32, 0);
+      bodyPivot.add(collar);
+
+      // Tool Belt for Mas Jono
+      if (hasToolBelt) {
+        const belt = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.26, 0.26, 0.1, 18),
+          new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.7 })
+        );
+        belt.scale.set(1.0, 1, 0.78);
+        belt.position.y = 0.78;
+        bodyPivot.add(belt);
+
+        const buckle = new THREE.Mesh(
+          new THREE.BoxGeometry(0.1, 0.09, 0.05),
+          new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.2 })
+        );
+        buckle.position.set(0, 0.78, 0.2);
+        bodyPivot.add(buckle);
+      }
+
+      // Expressive Cartoon Head
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 1.56, 0);
+      bodyPivot.add(headGroup);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 20), skinMat);
+      head.scale.set(1, 1.06, 0.96);
+      head.castShadow = true;
+      headGroup.add(head);
+
+      // Ears
+      [-0.22, 0.22].forEach(ex => {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), skinMat);
+        ear.position.set(ex, 0, 0);
+        headGroup.add(ear);
+      });
+
+      // Eyes with white sclera + glossy catchlight
+      [-0.075, 0.075].forEach(ex => {
+        const white = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        white.position.set(ex, 0.03, 0.185);
+        headGroup.add(white);
+
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 10), new THREE.MeshBasicMaterial({ color: 0x18181b }));
+        pupil.position.set(ex, 0.03, 0.222);
+        headGroup.add(pupil);
+
+        const shine = new THREE.Mesh(new THREE.SphereGeometry(0.01, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        shine.position.set(ex + 0.01, 0.042, 0.242);
+        headGroup.add(shine);
+
+        // Eyebrows
+        const brow = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.022, 0.025), hairMat);
+        brow.position.set(ex, 0.1, 0.2);
+        brow.rotation.z = ex < 0 ? 0.1 : -0.1;
+        headGroup.add(brow);
+      });
+
+      // Nose
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 10), skinMat);
+      nose.position.set(0, -0.02, 0.225);
+      headGroup.add(nose);
+
+      // Mustache or Smile
+      if (hasMustache) {
+        const stache = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.04), hairMat);
+        stache.position.set(0, -0.07, 0.21);
+        headGroup.add(stache);
+      }
+      const smile = new THREE.Mesh(
+        new THREE.TorusGeometry(0.055, 0.012, 6, 12, Math.PI),
+        new THREE.MeshBasicMaterial({ color: 0x7f1d1d })
+      );
+      smile.rotation.z = Math.PI;
+      smile.position.set(0, -0.095, 0.195);
+      headGroup.add(smile);
+
+      // Cap / Hair / Helmet
+      const helmetMat = new THREE.MeshPhysicalMaterial({ color: helmetColor, roughness: 0.22, clearcoat: 1.0 });
+      const helmetGroup = new THREE.Group();
+      const helmetShell = new THREE.Mesh(new THREE.SphereGeometry(0.245, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.65), helmetMat);
+      helmetShell.position.y = 0.02;
+      helmetGroup.add(helmetShell);
+      const visor = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.11, 0.12),
+        new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.1, metalness: 0.85, transparent: true, opacity: 0.78 })
+      );
+      visor.position.set(0, 0.03, 0.19);
+      helmetGroup.add(visor);
+      helmetGroup.visible = hasHelmet;
+      headGroup.add(helmetGroup);
+
+      const hairMesh = new THREE.Mesh(new THREE.SphereGeometry(0.23, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), hairMat);
+      hairMesh.position.y = 0.02;
+      hairMesh.visible = !hasHelmet && !hasCap;
+      headGroup.add(hairMesh);
+
+      if (hasCap) {
+        const capMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55 });
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.235, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), capMat);
+        cap.position.y = 0.04;
+        headGroup.add(cap);
+        const brim = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.035, 0.22), capMat);
+        brim.position.set(0, 0.11, 0.2);
+        brim.rotation.x = 0.1;
+        headGroup.add(brim);
+      }
+
+      // Arms + Hands
+      function makeArm(x) {
+        const arm = new THREE.Group();
+        arm.position.set(x, 1.24, 0);
+        const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.36, 8, 12), shirtMat);
+        sleeve.position.y = -0.22;
+        sleeve.castShadow = true;
+        arm.add(sleeve);
+
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), skinMat);
+        hand.position.y = -0.46;
+        arm.add(hand);
+        return arm;
+      }
+      const leftArm = makeArm(-0.32);
+      const rightArm = makeArm(0.32);
+      bodyPivot.add(leftArm, rightArm);
+
+      if (hasWrench) {
+        const wrench = new THREE.Mesh(
+          new THREE.BoxGeometry(0.055, 0.44, 0.035),
+          new THREE.MeshStandardMaterial({ color: 0xe4e4e7, metalness: 0.95, roughness: 0.15 })
+        );
+        wrench.position.set(0, -0.5, 0.14);
+        wrench.rotation.x = Math.PI / 2;
+        rightArm.add(wrench);
+      }
+
+      return { root, bodyPivot, head: headGroup, leftArm, rightArm, leftLeg, rightLeg, shirtMat, skinMat, hairMat, helmetGroup, helmetMat, hairMesh };
+    }
+
+    buildGarage();
+    buildMotorcycle();
+
+    const mechanic = createCartoonCharacter({
+      shirtColor: 0x2563eb,
+      pantsColor: 0x1e293b,
+      skinColor: 0xe6b88a,
+      hairColor: 0x1c1917,
+      hasCap: true,
+      hasMustache: true,
+      hasToolBelt: true,
+      hasWrench: true
+    });
+    mechanic.root.position.set(-1.9, 0, 1.3);
+    mechanic.root.rotation.y = Math.PI / 3;
+    scene.add(mechanic.root);
+
+    const customerChar = createCartoonCharacter({
+      shirtColor: 0x10b981,
+      pantsColor: 0x334155,
+      hasHelmet: false
+    });
+    customerChar.root.position.set(0, 0, 7.5);
+    scene.add(customerChar.root);
+
+    const mechHomePos = new THREE.Vector3(-1.9, 0, 1.3);
+    const mechTargetPos = mechHomePos.clone();
+    const custWaitPos = new THREE.Vector3(-2.6, 0, 0.8);
+    const custSpawnPos = new THREE.Vector3(-0.5, 0, 7.5);
+    const custTargetPos = custSpawnPos.clone();
+    let custEmotion = 'neutral';
+
+    // ==================== 3D SPARK / SMOKE PARTICLES ====================
+    const particles = [];
+    const sparkGeo = new THREE.BoxGeometry(0.065, 0.065, 0.065);
+
+    function spawnSparks(worldPos, color = 0xfacc15, count = 10) {
+      for (let i = 0; i < count; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color });
+        const p = new THREE.Mesh(sparkGeo, mat);
+        p.position.copy(worldPos);
+        const vel = new THREE.Vector3(
+          (Math.random() - 0.5) * 2.8,
+          1.4 + Math.random() * 2.5,
+          (Math.random() - 0.5) * 2.8
+        );
+        scene.add(p);
+        particles.push({ mesh: p, vel, life: 0.45 + Math.random() * 0.3 });
+      }
+    }
+
+    // ==================== CLEANUP & ANTI-SOFTLOCK ====================
+    function cleanupMiniGame(nextPhase = 'diagnose') {
+      oilPouring = false;
+      if (oilInterval) { clearInterval(oilInterval); oilInterval = null; }
+      if (sparkRafId) { cancelAnimationFrame(sparkRafId); sparkRafId = null; }
+      if (activeKeydownHandler) { window.removeEventListener('keydown', activeKeydownHandler); activeKeydownHandler = null; }
+      if (activeKeyupHandler) { window.removeEventListener('keyup', activeKeyupHandler); activeKeyupHandler = null; }
+      if (activePointerUpHandler) {
+        window.removeEventListener('mouseup', activePointerUpHandler);
+        window.removeEventListener('touchend', activePointerUpHandler);
+        activePointerUpHandler = null;
+      }
+
+      document.getElementById('minigame-modal').classList.add('hidden');
+      ['mg-oil-panel', 'mg-spark-panel', 'mg-bolt-panel'].forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      });
+
+      isBusy = false;
+      activeMiniGame = null;
+      activePart = null;
+      jonoState.state = 'idle';
+
+      if (phase !== 'cashier' && phase !== 'leaving') {
+        phase = nextPhase;
+      }
+      updateServiceButtonsUI();
+    }
+
+    // ==================== UI HELPERS ====================
+    const toastEl = document.getElementById('toast');
+    const setToast = (msg) => { toastEl.textContent = msg; };
+
+    function updateHUD() {
+      document.getElementById('hud-money').textContent = formatRp(money);
+      document.getElementById('hud-rep-text').textContent = Math.round(rep) + '%';
+      const bar = document.getElementById('hud-rep-bar');
+      bar.style.width = Math.max(0, Math.min(100, rep)) + '%';
+      bar.className = `h-full transition-all duration-300 ${rep > 50 ? 'bg-yellow-400' : rep > 25 ? 'bg-orange-500' : 'bg-red-500'}`;
+      document.getElementById('hud-served').textContent = served;
+
+      if (rep <= 0) {
+        cleanupMiniGame('idle');
+        document.getElementById('go-served').textContent = served;
+        document.getElementById('go-money').textContent = formatRp(money);
+        document.getElementById('gameover-modal').classList.remove('hidden');
+      }
+    }
+
+    function updateServiceButtonsUI() {
+      document.querySelectorAll('.part-btn').forEach(btn => {
+        const p = btn.dataset.part;
+        const tag = btn.querySelector('.status-tag');
+        const orb = serviceOrbs[p];
+
+        if (fixedParts[p]) {
+          btn.disabled = true;
+          btn.className = "part-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-emerald-950/60 border border-emerald-500/60 text-xs font-bold text-emerald-300 cursor-default";
+          tag.className = "status-tag text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300";
+          tag.textContent = "✅ Selesai";
+          orb.material.color.setHex(0x22c55e);
+          orb.material.emissive.setHex(0x22c55e);
+        } else if (checkedParts[p] && p === brokenPart) {
+          btn.disabled = isBusy || phase !== 'diagnose';
+          btn.className = "part-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-red-950/70 hover:bg-red-900/80 border border-red-500 text-xs font-bold text-white cursor-pointer disabled:opacity-60";
+          tag.className = "status-tag text-[10px] px-2 py-0.5 rounded-full bg-red-500 text-white";
+          tag.textContent = "🔧 RUSAK - Servis!";
+          orb.material.color.setHex(0xef4444);
+          orb.material.emissive.setHex(0xef4444);
+        } else if (checkedParts[p]) {
+          btn.disabled = true;
+          btn.className = "part-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-zinc-900/70 border border-zinc-700 text-xs font-bold text-zinc-400 cursor-default";
+          tag.className = "status-tag text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300";
+          tag.textContent = "Normal";
+          orb.material.color.setHex(0x22c55e);
+          orb.material.emissive.setHex(0x22c55e);
+        } else {
+          btn.disabled = isBusy || phase !== 'diagnose';
+          btn.className = "part-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 border border-zinc-600 text-xs font-bold text-white transition cursor-pointer disabled:opacity-60";
+          tag.className = "status-tag text-[10px] px-2 py-0.5 rounded-full bg-yellow-400/20 text-yellow-300";
+          tag.textContent = "Cek & Servis";
+          orb.material.color.setHex(0xfacc15);
+          orb.material.emissive.setHex(0xfacc15);
+        }
+      });
+    }
+
+    // ==================== MINI-GAME LAUNCHERS ====================
+    function openMiniGame(part) {
+      cleanupMiniGame('minigame');
+      isBusy = true;
+      activePart = part;
+      activeMiniGame = part;
+      phase = 'minigame';
+      jonoState.state = 'working';
+
+      document.getElementById('minigame-modal').classList.remove('hidden');
+      document.getElementById('phase-badge').textContent = 'MINI-GAME';
+
+      if (part === 'mesin') startOilMiniGame();
+      else if (part === 'busi') startSparkMiniGame();
+      else if (part === 'rem') startBoltMiniGame();
+    }
+
+    function completeMiniGame(part, quality) {
+      const wp = new THREE.Vector3();
+      serviceOrbs[part].getWorldPosition(wp);
+      spawnSparks(wp, quality === 'Sempurna' ? 0x22c55e : 0xfacc15, 18);
+      playSFX('ok');
+
+      fixedParts[part] = true;
+      serviceQuality = quality;
+      jonoState.state = 'waving';
+
+      cleanupMiniGame('cashier');
+      openCashier();
+    }
+
+    function startOilMiniGame() {
+      document.getElementById('mg-title').textContent = '🛢️ Tuang Oli Pas';
+      document.getElementById('mg-subtitle').textContent = 'Tahan tombol atau Spacebar, lepas di zona hijau!';
+      const panel = document.getElementById('mg-oil-panel');
+      panel.classList.remove('hidden'); panel.classList.add('flex');
+
+      oilLevel = 0; oilMistakes = 0; oilPouring = false;
+      document.getElementById('oil-fill-bar').style.height = '0%';
+      document.getElementById('oil-level-text').textContent = '0%';
+      document.getElementById('oil-hint').innerHTML = 'Tahan tombol atau <b>Spacebar</b>, lepas tepat di zona hijau!';
+
+      const startPour = () => {
+        if (oilPouring || activeMiniGame !== 'mesin') return;
+        oilPouring = true;
+        oilInterval = setInterval(() => {
+          oilLevel = Math.min(100, oilLevel + 2.4);
+          document.getElementById('oil-fill-bar').style.height = oilLevel + '%';
+          document.getElementById('oil-level-text').textContent = Math.round(oilLevel) + '%';
+          playSFX('oil');
+        }, 40);
+      };
+
+      const stopPour = () => {
+        if (!oilPouring) return;
+        oilPouring = false;
+        clearInterval(oilInterval);
+        oilInterval = null;
+        if (oilLevel >= OIL_ZONE_BOTTOM && oilLevel <= OIL_ZONE_BOTTOM + OIL_ZONE_HEIGHT) {
+          completeMiniGame('mesin', oilMistakes === 0 ? 'Sempurna' : 'Oke');
+        } else {
+          oilMistakes++;
+          playSFX('angry');
+          document.getElementById('oil-hint').textContent = oilLevel < OIL_ZONE_BOTTOM
+            ? 'Kurang penuh! Ulangi tuang oli.'
+            : 'Luber! Hati-hati, ulangi lagi.';
+          oilLevel = 0;
+          document.getElementById('oil-fill-bar').style.height = '0%';
+          document.getElementById('oil-level-text').textContent = '0%';
+        }
+      };
+
+      const btn = document.getElementById('btn-oil-pour');
+      btn.onmousedown = startPour;
+      btn.ontouchstart = (e) => { e.preventDefault(); startPour(); };
+
+      activePointerUpHandler = stopPour;
+      window.addEventListener('mouseup', activePointerUpHandler);
+      window.addEventListener('touchend', activePointerUpHandler);
+
+      activeKeydownHandler = (e) => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); startPour(); } };
+      activeKeyupHandler = (e) => { if (e.code === 'Space') { e.preventDefault(); stopPour(); } };
+      window.addEventListener('keydown', activeKeydownHandler);
+      window.addEventListener('keyup', activeKeyupHandler);
+    }
+
+    function startSparkMiniGame() {
+      document.getElementById('mg-title').textContent = '⚡ Timing Percikan Busi';
+      document.getElementById('mg-subtitle').textContent = 'Tekan Spacebar atau klik saat jarum di zona biru (3x)!';
+      const panel = document.getElementById('mg-spark-panel');
+      panel.classList.remove('hidden'); panel.classList.add('flex');
+
+      sparkPos = 0; sparkDir = 1; sparkHits = 0; sparkMistakes = 0;
+      document.getElementById('spark-hits-text').textContent = '0 / 3';
+      document.getElementById('spark-feedback').textContent = 'Tekan Spacebar atau klik saat jarum di zona biru!';
+
+      const moveZone = () => {
+        sparkZoneLeft = 18 + Math.random() * 52;
+        document.getElementById('spark-zone').style.left = sparkZoneLeft + '%';
+        document.getElementById('spark-zone').style.width = sparkZoneWidth + '%';
+      };
+      moveZone();
+
+      let lastTs = performance.now();
+      const tick = (now) => {
+        const dt = Math.min((now - lastTs) / 1000, 0.05);
+        lastTs = now;
+        sparkPos += sparkDir * (95 + sparkHits * 18) * dt;
+        if (sparkPos >= 98) { sparkPos = 98; sparkDir = -1; }
+        if (sparkPos <= 0) { sparkPos = 0; sparkDir = 1; }
+        document.getElementById('spark-needle').style.left = sparkPos + '%';
+        sparkRafId = requestAnimationFrame(tick);
+      };
+      sparkRafId = requestAnimationFrame(tick);
+
+      const attemptSpark = () => {
+        if (activeMiniGame !== 'busi') return;
+        playSFX('spark');
+        if (sparkPos >= sparkZoneLeft && sparkPos <= sparkZoneLeft + sparkZoneWidth) {
+          sparkHits++;
+          document.getElementById('spark-hits-text').textContent = `${sparkHits} / 3`;
+          document.getElementById('spark-feedback').textContent = '⚡ Mantap! Percikan tepat sasaran!';
+          const wp = new THREE.Vector3();
+          serviceOrbs.busi.getWorldPosition(wp);
+          spawnSparks(wp, 0x22d3ee, 8);
+          if (sparkHits >= 3) completeMiniGame('busi', sparkMistakes === 0 ? 'Sempurna' : 'Oke');
+          else moveZone();
+        } else {
+          sparkMistakes++;
+          playSFX('angry');
+          document.getElementById('spark-feedback').textContent = '❌ Meleset! Tunggu jarum masuk zona biru.';
+        }
+      };
+
+      document.getElementById('btn-spark-hit').onclick = attemptSpark;
+      activeKeydownHandler = (e) => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); attemptSpark(); } };
+      window.addEventListener('keydown', activeKeydownHandler);
+    }
+
+    function startBoltMiniGame() {
+      document.getElementById('mg-title').textContent = '🛞 Kencangkan Baut Roda';
+      document.getElementById('mg-subtitle').textContent = 'Klik/tap 4 baut hex berurutan (1 → 4)!';
+      const panel = document.getElementById('mg-bolt-panel');
+      panel.classList.remove('hidden'); panel.classList.add('flex');
+
+      boltStep = 1; boltMistakes = 0;
+      document.getElementById('bolt-feedback').textContent = 'Target berikutnya: Baut #1';
+
+      const refreshBolts = () => {
+        document.querySelectorAll('.wheel-bolt').forEach(b => {
+          const num = Number(b.dataset.bolt);
+          b.classList.remove('bolt-spin');
+          if (num < boltStep) {
+            b.className = b.className.replace(/bg-\S+/g, '').replace(/text-\S+/g, '') + ' bg-emerald-500 text-zinc-950';
+            b.textContent = '✓';
+          } else if (num === boltStep) {
+            b.className = b.className.replace(/bg-\S+/g, '').replace(/text-\S+/g, '') + ' bg-yellow-400 text-zinc-950';
+            b.textContent = num;
+          } else {
+            b.className = b.className.replace(/bg-\S+/g, '').replace(/text-\S+/g, '') + ' bg-zinc-600 text-zinc-200';
+            b.textContent = num;
+          }
+        });
+      };
+      refreshBolts();
+
+      document.querySelectorAll('.wheel-bolt').forEach(b => {
+        b.onclick = () => {
+          if (activeMiniGame !== 'rem') return;
+          const num = Number(b.dataset.bolt);
+          if (num === boltStep) {
+            playSFX('ratchet');
+            b.classList.add('bolt-spin');
+            const wp = new THREE.Vector3();
+            serviceOrbs.rem.getWorldPosition(wp);
+            spawnSparks(wp, 0xfacc15, 6);
+            boltStep++;
+            if (boltStep > 4) completeMiniGame('rem', boltMistakes === 0 ? 'Sempurna' : 'Oke');
+            else {
+              document.getElementById('bolt-feedback').textContent = `Target berikutnya: Baut #${boltStep}`;
+              refreshBolts();
+            }
+          } else if (num > boltStep) {
+            boltMistakes++;
+            playSFX('angry');
+            document.getElementById('bolt-feedback').textContent = `❌ Salah urutan! Klik Baut #${boltStep} dulu.`;
+          }
+        };
+      });
+    }
+
+    document.getElementById('btn-mg-cancel').addEventListener('click', () => {
+      cleanupMiniGame('diagnose');
+      mechTargetPos.copy(mechHomePos);
+      document.getElementById('phase-badge').textContent = 'DIAGNOSA';
+      setToast('Mini-game dibatalkan. Kamu bisa pilih titik servis lagi.');
+    });
+
+    // ==================== CUSTOMER & CASHIER FLOW ====================
+    function spawnNewCustomer() {
+      cleanupMiniGame('diagnose');
+      playSFX('engine');
+      currentCustomer = CUSTOMERS[Math.floor(Math.random() * CUSTOMERS.length)];
+      const keys = Object.keys(PARTS);
+      brokenPart = keys[Math.floor(Math.random() * keys.length)];
+      fixedParts = { mesin: false, busi: false, rem: false };
+      checkedParts = { mesin: false, busi: false, rem: false };
+      serviceQuality = null;
+      custEmotion = 'neutral';
+      phase = 'diagnose';
+
+      // Update bike & customer visuals dynamically
+      bikeTankMat.color.setHex(currentCustomer.color);
+      customerChar.shirtMat.color.setHex(currentCustomer.shirt);
+      customerChar.skinMat.color.setHex(currentCustomer.skin);
+      customerChar.hairMat.color.setHex(currentCustomer.hair);
+      customerChar.helmetGroup.visible = currentCustomer.helmet;
+      customerChar.hairMesh.visible = !currentCustomer.helmet;
+      if (currentCustomer.helmetColor) customerChar.helmetMat.color.setHex(currentCustomer.helmetColor);
+
+      customerChar.root.position.copy(custSpawnPos);
+      custTargetPos.copy(custWaitPos);
+      mechTargetPos.copy(mechHomePos);
+
+      document.getElementById('cust-avatar').textContent = currentCustomer.avatar;
+      document.getElementById('cust-name').textContent = currentCustomer.name;
+      document.getElementById('cust-bike').textContent = currentCustomer.bike;
+      document.getElementById('cust-dialog').textContent = `"${currentCustomer.dialog}"`;
+      document.getElementById('phase-badge').textContent = 'DIAGNOSA';
+
+      document.getElementById('btn-next-customer').classList.add('hidden');
+      document.getElementById('cashier-buttons').classList.add('hidden');
+      document.getElementById('service-buttons').classList.remove('hidden');
+      document.getElementById('service-buttons').classList.add('flex');
+
+      updateServiceButtonsUI();
+      setToast(`🛵 ${currentCustomer.name} datang! Klik titik servis untuk diagnosa.`);
+    }
+
+    function openCashier() {
+      phase = 'cashier';
+      mechTargetPos.copy(mechHomePos);
+      const basePrice = PARTS[brokenPart].price;
+      const tip = serviceQuality === 'Sempurna' ? 15000 : 5000;
+      const honestTotal = basePrice + tip;
+      const getokTotal = Math.round(honestTotal * 1.75);
+
+      document.getElementById('phase-badge').textContent = 'KASIR';
+      document.getElementById('service-buttons').classList.add('hidden');
+      document.getElementById('cashier-buttons').classList.remove('hidden');
+      document.getElementById('cashier-buttons').classList.add('flex');
+      document.getElementById('quality-summary').innerHTML =
+        serviceQuality === 'Sempurna'
+          ? `🏅 Hasil Servis: <b class="text-emerald-400">SEMPURNA</b> (+Tip ${formatRp(tip)})`
+          : `👍 Hasil Servis: <b class="text-yellow-300">OKE</b> (+Tip ${formatRp(tip)})`;
+      document.getElementById('price-honest').textContent = formatRp(honestTotal);
+      document.getElementById('price-getok').textContent = formatRp(getokTotal);
+      setToast(`🧾 ${PARTS[brokenPart].label} beres (${serviceQuality})! Pilih Tagih Jujur atau Getok.`);
+    }
+
+    function finishTransaction(isGetok) {
+      const basePrice = PARTS[brokenPart].price;
+      const tip = serviceQuality === 'Sempurna' ? 15000 : 5000;
+      const honestTotal = basePrice + tip;
+      const earn = isGetok ? Math.round(honestTotal * 1.75) : honestTotal;
+      money += earn;
+      served++;
+
+      if (!isGetok) {
+        playSFX('cash');
+        const repGain = serviceQuality === 'Sempurna' ? 8 : 5;
+        rep = Math.min(100, rep + repGain);
+        custEmotion = 'happy';
+        setToast(`🌟 Jujur berkah! +${formatRp(earn)} & Reputasi +${repGain}%.`);
+      } else {
+        const busted = Math.random() < 0.65;
+        if (busted) {
+          playSFX('angry');
+          rep = Math.max(0, rep - 22);
+          custEmotion = 'angry';
+          setToast(`😡 KETAHUAN GETOK HARGA! +${formatRp(earn)}, tapi Reputasi -22%!`);
+        } else {
+          playSFX('cash');
+          custEmotion = 'neutral';
+          setToast(`😈 Lolos getok harga! Untung gede +${formatRp(earn)}!`);
+        }
+      }
+
+      phase = 'leaving';
+      custTargetPos.copy(custSpawnPos);
+      document.getElementById('phase-badge').textContent = 'SELESAI';
+      document.getElementById('cashier-buttons').classList.add('hidden');
+      document.getElementById('btn-next-customer').classList.remove('hidden');
+      updateHUD();
+    }
+
+    document.querySelectorAll('.part-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (isBusy || phase !== 'diagnose') return;
+        const part = btn.dataset.part;
+        if (fixedParts[part]) return;
+
+        checkedParts[part] = true;
+        activePart = part;
+        isBusy = true;
+        phase = 'walking';
+        jonoState.state = 'walking';
+        mechTargetPos.copy(PARTS[part].mechPos);
+        updateServiceButtonsUI();
+
+        if (part === brokenPart) setToast(`🔍 Ketemu! Mas Jono jalan ke ${PARTS[part].label} untuk servis...`);
+        else { playSFX('ok'); setToast(`🔎 Mas Jono mengecek ${PARTS[part].label}...`); }
+      });
+    });
+
+    document.getElementById('btn-honest').addEventListener('click', () => finishTransaction(false));
+    document.getElementById('btn-getok').addEventListener('click', () => finishTransaction(true));
+    document.getElementById('btn-next-customer').addEventListener('click', spawnNewCustomer);
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      isMuted = !isMuted;
+      document.getElementById('btn-mute').textContent = isMuted ? '🔇' : '🔊';
+    });
+    document.getElementById('btn-restart').addEventListener('click', () => {
+      money = 50000; rep = 80; served = 0;
+      document.getElementById('gameover-modal').classList.add('hidden');
+      updateHUD();
+      spawnNewCustomer();
+    });
+
+    // ==================== MAIN ANIMATION LOOP ====================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      if (camLerpTarget) {
+        camera.position.lerp(camLerpTarget.pos, dt * 4.5);
+        controls.target.lerp(camLerpTarget.target, dt * 4.5);
+        if (camera.position.distanceTo(camLerpTarget.pos) < 0.05) camLerpTarget = null;
+      }
+      controls.update();
+
+      Object.keys(serviceOrbs).forEach((k, idx) => {
+        const s = 1 + Math.sin(t * 4.5 + idx) * 0.16;
+        serviceOrbs[k].scale.setScalar(fixedParts[k] ? 0.65 : s);
+      });
+
+      // Animate Mas Jono
+      const mechDist = mechanic.root.position.distanceTo(mechTargetPos);
+      if (mechDist > 0.08) {
+        const dir = mechTargetPos.clone().sub(mechanic.root.position).normalize();
+        mechanic.root.position.addScaledVector(dir, dt * 2.8);
+        mechanic.root.rotation.y = Math.atan2(dir.x, dir.z);
+        mechanic.leftLeg.rotation.x = Math.sin(t * 10) * 0.5;
+        mechanic.rightLeg.rotation.x = -Math.sin(t * 10) * 0.5;
+        mechanic.leftArm.rotation.x = -Math.sin(t * 10) * 0.4;
+        mechanic.rightArm.rotation.x = Math.sin(t * 10) * 0.4;
+        mechanic.bodyPivot.position.y = Math.abs(Math.sin(t * 10)) * 0.05;
+      } else {
+        mechanic.leftLeg.rotation.x = 0;
+        mechanic.rightLeg.rotation.x = 0;
+
+        if (phase === 'walking' && activePart) {
+          if (activePart === brokenPart) {
+            openMiniGame(activePart);
+          } else {
+            setToast(`✅ ${PARTS[activePart].label} normal! Coba cek titik servis lainnya.`);
+            mechTargetPos.copy(mechHomePos);
+            cleanupMiniGame('diagnose');
+          }
+        } else if (jonoState.state === 'working' || phase === 'minigame') {
+          mechanic.root.rotation.y = Math.PI;
+          mechanic.bodyPivot.position.y = -0.3;
+          mechanic.rightArm.rotation.x = -1.2 + Math.sin(t * 14) * 0.45;
+          mechanic.leftArm.rotation.x = -0.8;
+        } else if (jonoState.state === 'waving') {
+          mechanic.bodyPivot.position.y = Math.sin(t * 4) * 0.03;
+          mechanic.rightArm.rotation.x = -2.4 + Math.sin(t * 10) * 0.3;
+          mechanic.leftArm.rotation.x = 0;
+          mechanic.root.rotation.y = Math.PI / 3;
+        } else {
+          mechanic.bodyPivot.position.y = Math.sin(t * 2.5) * 0.02;
+          mechanic.leftArm.rotation.x = Math.sin(t * 2.5) * 0.05;
+          mechanic.rightArm.rotation.x = -0.15 + Math.sin(t * 2.5) * 0.05;
+          mechanic.root.rotation.y = Math.PI / 3;
+        }
+      }
+
+      // Animate Customer
+      const custDist = customerChar.root.position.distanceTo(custTargetPos);
+      if (custDist > 0.08) {
+        const dir = custTargetPos.clone().sub(customerChar.root.position).normalize();
+        customerChar.root.position.addScaledVector(dir, dt * 2.2);
+        customerChar.root.rotation.y = Math.atan2(dir.x, dir.z);
+        customerChar.leftLeg.rotation.x = Math.sin(t * 9) * 0.45;
+        customerChar.rightLeg.rotation.x = -Math.sin(t * 9) * 0.45;
+        customerChar.leftArm.rotation.x = -Math.sin(t * 9) * 0.35;
+        customerChar.rightArm.rotation.x = Math.sin(t * 9) * 0.35;
+      } else {
+        customerChar.leftLeg.rotation.x = 0;
+        customerChar.rightLeg.rotation.x = 0;
+        customerChar.root.rotation.y = Math.PI / 2.2;
+        if (custEmotion === 'happy') {
+          customerChar.bodyPivot.position.y = Math.abs(Math.sin(t * 6)) * 0.1;
+          customerChar.leftArm.rotation.x = -2.2 + Math.sin(t * 8) * 0.2;
+          customerChar.rightArm.rotation.x = -2.2 - Math.sin(t * 8) * 0.2;
+        } else if (custEmotion === 'angry') {
+          customerChar.head.rotation.y = Math.sin(t * 12) * 0.3;
+          customerChar.leftArm.rotation.x = -1.1;
+          customerChar.rightArm.rotation.x = -1.1 + Math.sin(t * 10) * 0.35;
+        } else {
+          customerChar.bodyPivot.position.y = Math.sin(t * 2.2 + 1) * 0.02;
+          customerChar.head.rotation.y = Math.sin(t * 1.1) * 0.2;
+          customerChar.leftArm.rotation.x = 0;
+          customerChar.rightArm.rotation.x = 0;
+        }
+      }
+
+      // Update Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        p.vel.y -= 5.8 * dt;
+        p.mesh.position.addScaledVector(p.vel, dt);
+        p.mesh.scale.setScalar(Math.max(0.01, p.life * 2));
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          p.mesh.material.dispose();
+          particles.splice(i, 1);
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    updateHUD();
+    spawnNewCustomer();
+    animate();
+  </script>
+</body>
+</html>
