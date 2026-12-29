@@ -1,0 +1,9 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  publish = "."
+
+[[redirects]]
+  from = "/bengkel_mas_jono_3d.html"
+  to = "/index.html"
+  status = 200
